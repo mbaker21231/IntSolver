@@ -1,4 +1,5 @@
 clear all
+adopath ++ "."
 mata: mata clear
 mata: mata mlib index
 
@@ -124,6 +125,54 @@ so compare using a small tolerance.
 assert(max(abs(S:-expected)) < 1e-7)
 
 printf("PASS: basic four-root solver example\n")
+
+/* ------------------------------------------------------------ */
+/* Test 2: no solution in the requested interval                */
+/* ------------------------------------------------------------ */
+
+real matrix test2_f(real matrix x, real scalar i)
+{
+    return(x[,1] :+ 2)
+}
+
+real matrix test2_jac(real matrix x, real scalar i, real scalar j)
+{
+    return(J(rows(x),1,1))
+}
+
+real matrix test2_fI(real matrix x, real scalar i, real scalar d)
+{
+    return(int_add(x[,1::2],J(rows(x),2,2),d))
+}
+
+real matrix test2_jacI(real matrix x, real scalar i,
+                       real scalar j, real scalar d)
+{
+    return(J(rows(x),2,1))
+}
+
+ProbNo=int_prob_init()
+
+int_prob_args(ProbNo,1)
+int_prob_f_Iform(ProbNo,&test2_fI())
+int_prob_jac_Iform(ProbNo,&test2_jacI())
+int_prob_f(ProbNo,&test2_f())
+int_prob_jac(ProbNo,&test2_jac())
+
+/* x + 2 = 0 has root -2, outside [-1,1] */
+int_prob_ival(ProbNo,(-1,1))
+
+int_solve(ProbNo)
+
+NoSol=int_prob_ints_vals(ProbNo)
+
+assert(rows(NoSol)==0)
+
+printf("PASS: no-solution interval handled correctly\n")
+
+
+
+
 
 end
 
