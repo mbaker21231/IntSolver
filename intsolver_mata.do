@@ -26,7 +26,10 @@
 
 	void int_prob_args(struct int_problem PI,real scalar args) PI.args=args
 
-	void int_prob_args_view(struct int_problem PI) PI.args
+    real scalar int_prob_args_view(struct int_problem PI)
+    {
+        return(PI.args)
+    }
 
 	void int_prob_mbwidth(struct int_problem PI, real scalar mbwidth) PI.mbwidth=mbwidth
 
@@ -43,9 +46,16 @@
 		PI.useaddinfo=1
 	}
 	
-	void int_prob_method(struct int_problem PI, string scalar type) {
-		if (type=="newton") PI.heuristic=1
-	}
+void int_prob_method(struct int_problem PI, string scalar type)
+{
+    if (type=="newton") {
+        PI.heuristic=1
+    }
+    else {
+        errprintf("int_prob_method(): method must be newton\n")
+        _error(3300)
+    }
+}
 	
 	real matrix int_prob_pts_vals(struct int_problem PI) return(PI.Pnts)
 	real matrix int_prob_pandian1(struct int_problem PI) return(PI.Pandian_p1)
@@ -151,13 +161,15 @@
 		else return((*PI.jac)(P,i,j,PI.addinfo))
 	}
 
-	void gsrow_intsolve(struct int_problem PI,real scalar i,real scalar j)
+    void gsrow_intsolve(struct int_problem PI,real scalar i,real scalar j)
 	{
-		real matrix M,fm,Mj,fij,test,P1,P2,P3,P4,M1,M2,M3,M4,Mj1,Mj2,Mj3,Mj4,fm1,fm2,fm3,fm4,
-	            fij1,fij2,fij3,fij4,dfij,dfij1,dfij2,dfij3,dfij4,Pn,Xc,fik,rhs,Pnew,P
+		real matrix M,fm,Mj,fij,test,P0,P1,P2,P3,P4,M1,M2,M3,M4,
+					Mj1,Mj2,Mj3,Mj4,fm1,fm2,fm3,fm4,
+					fij1,fij2,fij3,fij4,dfij,dfij1,dfij2,dfij3,dfij4,
+					Pn,Xc,fik,rhs,Pnew,P
 		real scalar k,digits,n
 
-		digits=PI.digits		
+		digits=PI.digits
 		n=PI.args
 		P=PI.Ints
 
@@ -166,108 +178,209 @@
 		fm=int_evaluate_Igrad(PI,M,i)
 		Mj=M[.,2*j-1::2*j]
 		fij=int_evaluate_Ijac(PI,P,i,j)
+
+		/*
+		If every derivative interval is [0,0], this equation-variable
+		pair provides no contraction information.
+		*/
 		if (all(fij:==0)) {
-			return	/* Get out of here if there is no potential for progress */
+			return
 		}
 
 		test=sign(fij[.,1]:*fij[.,2])
-		P1=select(P,test:==1)
-		P2=select(P,fij[,1]:==0)
-		P3=select(P,fij[,2]:==0)
-	
-	/* How many of these things are both? */
 
-		P4=select(P,test:==-1)
+		/*
+       Jacobian interval exactly [0,0]:
+       retain these boxes unchanged.
+		*/
+		P0=select(P,(fij[,1]:==0):*(fij[,2]:==0))
+
+		/*
+         Derivative intervals not containing zero.
+		*/
+		P1=select(P,test:==1)
+
+		/*
+		One endpoint equal to zero, but not [0,0].
+		*/
+        P2=select(P,(fij[,1]:==0):*(fij[,2]:!=0))
+        P3=select(P,(fij[,2]:==0):*(fij[,1]:!=0))
+
+        /*
+         Derivative interval strictly straddles zero.
+        */
+        P4=select(P,test:==-1)
+
 		M1=select(M,test:==1)
-		M2=select(M,fij[,1]:==0)
-		M3=select(M,fij[,2]:==0)
+		M2=select(M,(fij[,1]:==0):*(fij[,2]:!=0))
+		M3=select(M,(fij[,2]:==0):*(fij[,1]:!=0))
 		M4=select(M,test:==-1)
+
 		Mj1=select(Mj,test:==1)
-		Mj2=select(Mj,fij[,1]:==0)
-		Mj3=select(Mj,fij[,2]:==0)
+		Mj2=select(Mj,(fij[,1]:==0):*(fij[,2]:!=0))
+		Mj3=select(Mj,(fij[,2]:==0):*(fij[,1]:!=0))
 		Mj4=select(Mj,test:==-1)
+
 		fm1=select(fm,test:==1)
-		fm2=select(fm,fij[,1]:==0)
-		fm3=select(fm,fij[,2]:==0)
+		fm2=select(fm,(fij[,1]:==0):*(fij[,2]:!=0))
+		fm3=select(fm,(fij[,2]:==0):*(fij[,1]:!=0))
 		fm4=select(fm,test:==-1)
+
 		fij1=select(fij,test:==1)
-		fij2=select(fij,fij[,1]:==0)
-		fij3=select(fij,fij[,2]:==0)
+		fij2=select(fij,(fij[,1]:==0):*(fij[,2]:!=0))
+		fij3=select(fij,(fij[,2]:==0):*(fij[,1]:!=0))
 		fij4=select(fij,test:==-1)
-		dfij1=(r_down(1:/fij1[,2],digits),r_up(1:/fij1[,1],digits))
-		dfij2=(r_down(1:/fij2[,2],digits),J(rows(fij2),1,1e+200))
-		dfij3=(J(rows(fij3),1,-1e+200),r_up(1:/fij3[,1],digits))
-		dfij4=(J(rows(fij4),1,-1e+200),r_up(1:/fij4[,1],digits)),(r_down(1:/fij4[,2],digits),J(rows(fij4),1,1e+200))
+
+		dfij1=(r_down(1:/fij1[,2],digits),
+           r_up(1:/fij1[,1],digits))
+
+		dfij2=(r_down(1:/fij2[,2],digits),
+           J(rows(fij2),1,1e+200))
+
+		dfij3=(J(rows(fij3),1,-1e+200),
+           r_up(1:/fij3[,1],digits))
+
+		dfij4=(J(rows(fij4),1,-1e+200),
+           r_up(1:/fij4[,1],digits)),
+          (r_down(1:/fij4[,2],digits),
+           J(rows(fij4),1,1e+200))
+
+    /*
+       An interval derivative that straddles zero produces two
+       reciprocal intervals, so duplicate the associated boxes
+       and corresponding quantities.
+    */
 		P4=colshape(J(1,2,1)#P4,2*n)
 		M4=colshape(J(1,2,1)#M4,2*n)
 		Mj4=colshape(J(1,2,1)#Mj4,2)
 		fm4=colshape(J(1,2,1)#fm4,2)
 		fij4=colshape(J(1,2,1)#fij4,2)
 		dfij4=colshape(dfij4,2)
+
 		Pn=P1\P2\P3\P4
 		M=M1\M2\M3\M4
 		Mj=Mj1\Mj2\Mj3\Mj4
 		fm=fm1\fm2\fm3\fm4
 		fij=fij1\fij2\fij3\fij4
 		dfij=dfij1\dfij2\dfij3\dfij4
+
 		Xc=int_sub(Pn,M,digits)
-		fik=J(rows(Pn),2,0)	
+		fik=J(rows(Pn),2,0)
 
 		for (k=1;k<=n;k++) {
-			if (k!=j) fik=int_add(int_mult(int_evaluate_Ijac(PI,Pn,i,k),Xc[.,2*k-1::2*k],digits),fik,digits)
+			if (k!=j) {
+				fik=int_add(
+					int_mult(
+						int_evaluate_Ijac(PI,Pn,i,k),
+						Xc[.,2*k-1::2*k],
+						digits
+					),
+					fik,
+					digits
+				)
+			}
 		}
 
-		rhs=int_sub(Mj,int_mult(dfij,int_add(fm,fik,digits),digits),digits)
+		rhs=int_sub(
+			Mj,
+			int_mult(
+				dfij,
+				int_add(fm,fik,digits),
+				digits
+			),
+			digits
+		)
+
 		Pnew=Pn
-		Pnew[.,2*j-1::2*j]=int_int(Pn[.,2*j-1::2*j],rhs)
-		PI.Ints=uniqrows(Pnew)
-	}
+		Pnew[.,2*j-1::2*j]=int_int(
+			Pn[.,2*j-1::2*j],
+			rhs
+		)
+
+		/*
+        P0 contains boxes whose derivative interval was exactly [0,0].
+        This particular Gauss-Seidel step cannot contract them, so keep
+        them unchanged.
+		*/
+		PI.Ints=uniqrows(Pnew\P0)
+	}	
 	
 	void gsrowcycler_I(struct int_problem PI)
-	{
-		real matrix Ptest
-		real scalar i,j,n
-	
-		n=PI.args
-		do {
-			for (i=1;i<=n;i++) {
-				for (j=1;j<=n;j++) {
-					PI.Ints=select(PI.Ints,rowmissing(PI.Ints):==0)
-					if (rows(PI.Ints)!=0) {
-						gsrow_intsolve(PI,i,j)
-					}
-				}
-			}
+{
+    real matrix Ptest
+    real scalar i, j, n, changed
 
-			Ptest=PI.Ints						
-			PI.Ints=select(PI.Ints,rowmissing(PI.Ints):==0)
-	   } while (PI.Ints!=Ptest & rows(PI.Ints)!=0)
-	}
-	
+    n=PI.args
+
+    do {
+        Ptest=PI.Ints
+
+        for (i=1; i<=n; i++) {
+            for (j=1; j<=n; j++) {
+
+                PI.Ints=select(PI.Ints,rowmissing(PI.Ints):==0)
+
+                if (rows(PI.Ints)!=0) {
+                    gsrow_intsolve(PI,i,j)
+                }
+            }
+        }
+
+        PI.Ints=select(PI.Ints,rowmissing(PI.Ints):==0)
+
+        if (rows(PI.Ints)!=rows(Ptest)) {
+            changed=1
+        }
+        else if (rows(PI.Ints)==0) {
+            changed=0
+        }
+        else {
+            changed=any(PI.Ints:!=Ptest)
+        }
+
+    } while (changed)
+}
+    
 	void int_solve(struct int_problem PI)
-	{
-		real matrix P,Test,rc,dc,Pd
-		real scalar tolcrit 
-	
-		Pd=J(0,2*PI.args,.)
-		rc=1..PI.args
-		do {
-			gsrowcycler_I(PI)
+    {
+        real matrix P,Test,rc,dc,Pd
+        real colvector tolcrit
+
+        Pd=J(0,2*PI.args,.)
+        rc=1..PI.args
+
+        do {
+            gsrowcycler_I(PI)
+
 			PI.Ints=select(PI.Ints,rowmissing(PI.Ints):==0)
-			if (rows(PI.Ints)!=0) {
-				PI.Ints=uniqrows(PI.Ints)
-				PI.Ints=int_mince(PI.Ints,rc[1],2,PI.digits)
-				Test=int_evaluate_Igrad(PI,PI.Ints,rc[1])
-				PI.Ints=select(PI.Ints,(Test[,1]:<=0):*(Test[,2]:>=0))
-				tolcrit=rowmax(int_widths(PI.Ints))
-				dc=tolcrit:<PI.mbwidth
-				Pd=Pd\select(PI.Ints,dc)
-				PI.Ints=select(PI.Ints,1:-dc)
-				rc=rc[cols(rc)],rc[1::cols(rc)-1]
-				PI.Ints=uniqrows(PI.Ints)
-			}
+
+			if (rows(PI.Ints)==0) break
+
+			PI.Ints=uniqrows(PI.Ints)
+
+			PI.Ints=int_mince(PI.Ints,rc[1],2,PI.digits)
+
+			Test=int_evaluate_Igrad(PI,PI.Ints,rc[1])
+
+			PI.Ints=select(PI.Ints,
+				(Test[,1]:<=0):*(Test[,2]:>=0))
+
+			if (rows(PI.Ints)==0) break
+
+			tolcrit=rowmax(int_widths(PI.Ints))
+
+			dc=tolcrit:<PI.mbwidth
+
+			Pd=Pd\select(PI.Ints,dc)
+
+			PI.Ints=select(PI.Ints,1:-dc)
+
+			rc=rc[cols(rc)],rc[1::cols(rc)-1]
+
+			PI.Ints=uniqrows(PI.Ints)
 
 		} while (rows(PI.Ints)>0 & max(tolcrit)>PI.mbwidth)
+
 		PI.Ints=uniqrows(Pd\PI.Ints)
 	}
 
@@ -308,7 +421,7 @@
 			it=it+1
 			po=select(po,rowsum(po:>=lbs):==n)
 			po=select(po,rowsum(po:<=ubs):==n)
-		} while (cha>PI.tol & it<=PI.maxit & rows(po)>0)
+		} while (cha>PI.tol & it<PI.maxit & rows(po)>0)
 		
 		if (rows(po)>1) po=usols(po,PI.tolsols)
 		PI.Pnts=po
@@ -370,10 +483,8 @@
 		return(pdone)
 	}
 	
-	mata mlib create lintsolver, dir(PERSONAL) replace
-
-	mata mlib add lintsolver *()
-
+	mata mlib create lintsolver, dir(.) replace
+	mata mlib add lintsolver *(), dir(.)
 	mata mlib index
 
 end
