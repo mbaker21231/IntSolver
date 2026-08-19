@@ -1,0 +1,13 @@
+v 3
+d intsolver: Mata routines for finding all solutions to nonlinear systems of equations
+d
+d Distribution-Date: 20260819
+d Author: Matthew J. Baker
+d Support: matthew.baker@hunter.cuny.edu
+d
+d Requires: int_utils and rowmat_utils
+f lintsolver.mlib
+f intsolver.sthlp
+f mf_intsolver.sthlp
+f intsolver_examples.do
+f intsolver_mata.do

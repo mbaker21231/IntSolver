@@ -1,0 +1,3 @@
+v 3
+d intsolver -- Mata routines for finding all solutions to nonlinear systems of equations
+p intsolver Mata routines for finding all solutions to nonlinear systems of equations

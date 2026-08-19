@@ -1,7 +1,7 @@
 *! Intsolver version 1.0.0 mjbaker
 *! Intsolver version 1.0.1 mjbaker
 *! Updated to include "usols" function 27Aug2014
-	clear all
+
 	mata:
 	mata set matastrict on
 
@@ -375,7 +375,9 @@ void int_prob_method(struct int_problem PI, string scalar type)
 
 			PI.Ints=select(PI.Ints,1:-dc)
 
-			rc=rc[cols(rc)],rc[1::cols(rc)-1]
+			if (cols(rc)>1) {
+				rc=rc[cols(rc)],rc[1::cols(rc)-1]
+			}
 
 			PI.Ints=uniqrows(PI.Ints)
 

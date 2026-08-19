@@ -373,7 +373,46 @@ assert(abs(S1D[1,1]-sqrt(2))<1e-7)
 
 printf("PASS: one-dimensional interval solve works correctly\n")
 
+/* ------------------------------------------------------------ */
+/* Test 8: Newton convergence at a zero-valued root              */
+/* ------------------------------------------------------------ */
+
+real matrix test8_f(real matrix x, real scalar i)
+{
+    return(x[,1])
+}
+
+real matrix test8_jac(real matrix x, real scalar i, real scalar j)
+{
+    return(J(rows(x),1,1))
+}
+
+ProbZeroRoot=int_prob_init()
+
+int_prob_args(ProbZeroRoot,1)
+int_prob_f(ProbZeroRoot,&test8_f())
+int_prob_jac(ProbZeroRoot,&test8_jac())
+
+int_prob_ival(ProbZeroRoot,(-2,2))
+int_prob_init_pts(ProbZeroRoot,1)
+int_prob_method(ProbZeroRoot,"newton")
+
+int_newton_iter(ProbZeroRoot)
+
+SZero=int_prob_pts_vals(ProbZeroRoot)
+
+assert(rows(SZero)==1)
+assert(cols(SZero)==1)
+assert(abs(SZero[1,1])<1e-10)
+
+printf("PASS: Newton convergence to zero handled correctly\n")
+
 end
+
+
+
+
+
 
 display ""
 display "ALL CURRENT INTSOLVER TESTS PASSED"
