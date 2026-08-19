@@ -416,8 +416,8 @@ approximately
          .7249360956   -.3976881766{txt}
 
 {p 4 4 2}
-Thus the six candidate boxes that may be produced by the interval search
-collapse to four distinct point solutions.
+Thus multiple candidate boxes produced by the interval search may
+collapse to a smaller set of distinct point solutions.
 
 {p 4 4 2}
 When several Newton iterations converge to numerically indistinguishable
@@ -565,7 +565,7 @@ A more substantial example using additional parameters is provided in
 {cmd:intsolver_examples.do}, which applies {bf:intsolver} to a nonlinear
 search-and-unemployment model with multiple equilibria.
  
-{title:Additional Notes}
+{title:Additional notes}
 
 {p 4 4 2}
 {bf:intsolver} may also be used without the interval-search stage. If the
@@ -727,7 +727,7 @@ efficient to use the interval stage to isolate relatively small candidate
 regions and then rely on Newton iteration for high-precision point
 solutions.
 
-{title:Test Problems and Examples}
+{title:Test problems and examples}
 
 {p 4 4 2}
 The accompanying file {cmd:intsolver_examples.do} contains additional examples
