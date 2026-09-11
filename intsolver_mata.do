@@ -171,28 +171,37 @@ void int_prob_method(struct int_problem PI, string scalar type)
 
 		digits=PI.digits
 		n=PI.args
+timer_on(12)
 		P=PI.Ints
-
+timer_on(8)
 		P=uniqrows(P)
+timer_off(8)
+timer_on(13)
 		M=int_mid(P,digits)
+timer_off(13)
+timer_on(14)
 		fm=int_evaluate_Igrad(PI,M,i)
+timer_off(14)
 		Mj=M[.,2*j-1::2*j]
+timer_on(15)
 		fij=int_evaluate_Ijac(PI,P,i,j)
-
+timer_off(15)
 		/*
 		If every derivative interval is [0,0], this equation-variable
 		pair provides no contraction information.
 		*/
+timer_off(12)
 		if (all(fij:==0)) {
 			return
 		}
-
+timer_on(10)
 		test=sign(fij[.,1]:*fij[.,2])
 
 		/*
        Jacobian interval exactly [0,0]:
        retain these boxes unchanged.
 		*/
+	timer_on(9)	
 		P0=select(P,(fij[,1]:==0):*(fij[,2]:==0))
 
 		/*
@@ -230,7 +239,7 @@ void int_prob_method(struct int_problem PI, string scalar type)
 		fij2=select(fij,(fij[,1]:==0):*(fij[,2]:!=0))
 		fij3=select(fij,(fij[,2]:==0):*(fij[,1]:!=0))
 		fij4=select(fij,test:==-1)
-
+	timer_off(9)
 		dfij1=(r_down(1:/fij1[,2],digits),
            r_up(1:/fij1[,1],digits))
 
@@ -266,7 +275,8 @@ void int_prob_method(struct int_problem PI, string scalar type)
 
 		Xc=int_sub(Pn,M,digits)
 		fik=J(rows(Pn),2,0)
-
+		timer_off(10)
+timer_on(7)
 		for (k=1;k<=n;k++) {
 			if (k!=j) {
 				fik=int_add(
@@ -280,7 +290,9 @@ void int_prob_method(struct int_problem PI, string scalar type)
 				)
 			}
 		}
-
+timer_off(10)
+timer_off(7)
+timer_on(11)
 		rhs=int_sub(
 			Mj,
 			int_mult(
@@ -302,7 +314,10 @@ void int_prob_method(struct int_problem PI, string scalar type)
         This particular Gauss-Seidel step cannot contract them, so keep
         them unchanged.
 		*/
+		timer_off(11)
+		timer_on(8)
 		PI.Ints=uniqrows(Pnew\P0)
+		timer_off(8)
 	}	
 	
 	void gsrowcycler_I(struct int_problem PI)
@@ -321,7 +336,9 @@ void int_prob_method(struct int_problem PI, string scalar type)
                 PI.Ints=select(PI.Ints,rowmissing(PI.Ints):==0)
 
                 if (rows(PI.Ints)!=0) {
+					timer_on(6)
                     gsrow_intsolve(PI,i,j)
+					timer_off(6)
                 }
             }
         }
@@ -350,7 +367,9 @@ void int_prob_method(struct int_problem PI, string scalar type)
         rc=1..PI.args
 
         do {
+			timer_on(5)
             gsrowcycler_I(PI)
+			timer_off(5)
 
 			PI.Ints=select(PI.Ints,rowmissing(PI.Ints):==0)
 
